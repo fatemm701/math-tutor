@@ -13,6 +13,8 @@
     const elPrompt = document.getElementById("question-prompt");
     const elBadgeLevel = document.getElementById("badge-level");
     const elBadgeFrac = document.getElementById("badge-frac");
+    const elInputWrap = document.getElementById("math-input-wrap");
+    const elDisplay = document.getElementById("answer-display");
     const elInput = document.getElementById("answer-input");
     const elSubmit = document.getElementById("btn-submit");
     const elHintBtn = document.getElementById("btn-hint");
@@ -59,12 +61,36 @@
         }
     }
 
+    function renderAnswerDisplay() {
+        if (!elDisplay) return;
+        const [selStart, selEnd] = selection();
+        const isFocused = document.activeElement === elInput;
+        // 桌面端聚焦时显示光标；触屏端未锁定时始终显示光标（配合下方软键盘）
+        const showCaret = !state.locked && (isFocused || !finePointer.matches);
+        if (elInputWrap) {
+            elInputWrap.classList.toggle("is-focused", isFocused && !state.locked);
+            elInputWrap.classList.toggle("is-locked", state.locked);
+        }
+        if (window.MathInput) {
+            window.MathInput.renderMathInput(elDisplay, elInput.value, {
+                selStart,
+                selEnd,
+                showCaret,
+                placeholder: elInput.placeholder,
+                katex: window.katex,
+            });
+        } else {
+            elDisplay.textContent = elInput.value || elInput.placeholder;
+        }
+    }
+
     function setLocked(locked) {
         state.locked = locked;
         elInput.disabled = locked;
         elSubmit.disabled = locked;
         elGiveUpBtn.disabled = locked;
         elKeyboard.querySelectorAll("button").forEach((b) => { b.disabled = locked; });
+        renderAnswerDisplay();
     }
 
     function showFeedback(text, kind) {
@@ -206,6 +232,7 @@
         elBadgeFrac.hidden = !q.isFraction;
         renderTex(elPrompt, q.promptTex, true);
         if (finePointer.matches) elInput.focus();
+        renderAnswerDisplay();
     }
 
     async function handleSubmit() {
@@ -303,6 +330,7 @@
         if (document.activeElement === elInput) {
             elInput.setSelectionRange(cursor, cursor);
         }
+        renderAnswerDisplay();
     }
 
     function insertText(text) {
@@ -327,6 +355,13 @@
         setTimeout(() => btn.classList.remove("is-pressed"), 80);
     }
 
+    // 桌面端点击软键盘时不抢走输入框焦点，方便键盘与软键盘混用
+    if (finePointer.matches) {
+        elKeyboard.addEventListener("mousedown", (e) => {
+            if (e.target.closest("button")) e.preventDefault();
+        });
+    }
+
     elKeyboard.addEventListener("click", (e) => {
         const btn = e.target.closest("button");
         if (!btn || state.locked || btn.disabled) return;
@@ -342,18 +377,82 @@
         }
     });
 
-    // 手写 / 粘贴 / 长按系统键盘输入时，光标跟随原生位置
+    // 手写 / 粘贴 / 物理键盘 / 长按系统键盘输入时，同步光标与 KaTeX 渲染
     elInput.addEventListener("input", () => {
         state.cursor = elInput.selectionStart ?? elInput.value.length;
+        renderAnswerDisplay();
     });
     elInput.addEventListener("focus", () => {
         state.cursor = elInput.selectionStart ?? elInput.value.length;
+        renderAnswerDisplay();
+    });
+    elInput.addEventListener("blur", () => {
+        renderAnswerDisplay();
+    });
+    elInput.addEventListener("keyup", () => {
+        state.cursor = elInput.selectionStart ?? elInput.value.length;
+        renderAnswerDisplay();
+    });
+    document.addEventListener("selectionchange", () => {
+        if (document.activeElement === elInput) {
+            state.cursor = elInput.selectionStart ?? elInput.value.length;
+            renderAnswerDisplay();
+        }
     });
 
-    // 触屏：单击输入框不弹系统键盘，长按（≥500ms）才放行，用原生输入法输入
+    // 桌面端：根据 KaTeX 渲染位置精确落位光标与拖拽选区
+    if (finePointer.matches && elDisplay && window.MathInput) {
+        let isDragging = false;
+        let dragAnchor = 0;
+
+        elInput.addEventListener("mousedown", (e) => {
+            if (state.locked || e.button !== 0) return;
+            const pos = window.MathInput.hitTestPosition(
+                elDisplay,
+                e.clientX,
+                e.clientY,
+                elInput.value.length
+            );
+            isDragging = true;
+            dragAnchor = pos;
+            state.cursor = pos;
+            requestAnimationFrame(() => {
+                if (document.activeElement === elInput) {
+                    elInput.setSelectionRange(pos, pos);
+                }
+                renderAnswerDisplay();
+            });
+        });
+
+        window.addEventListener("mousemove", (e) => {
+            if (!isDragging || state.locked) return;
+            const cur = window.MathInput.hitTestPosition(
+                elDisplay,
+                e.clientX,
+                e.clientY,
+                elInput.value.length
+            );
+            const start = Math.min(dragAnchor, cur);
+            const end = Math.max(dragAnchor, cur);
+            state.cursor = start;
+            if (document.activeElement === elInput) {
+                elInput.setSelectionRange(start, end);
+            }
+            renderAnswerDisplay();
+        });
+
+        window.addEventListener("mouseup", () => {
+            isDragging = false;
+        });
+    }
+
+    // 触屏：单击输入框不弹系统键盘（但可精确定位光标），长按（≥500ms）才放行，用原生输入法输入
     if (!finePointer.matches) {
         let pressTimer = 0;
         let longPressing = false;
+        let touchStartX = 0;
+        let touchStartY = 0;
+        let touchMoved = false;
 
         const cancelPress = () => {
             clearTimeout(pressTimer);
@@ -361,8 +460,14 @@
             if (!longPressing) elInput.readOnly = true;
         };
 
-        const beginPress = () => {
+        const beginPress = (e) => {
             longPressing = false;
+            touchMoved = false;
+            const t = e.touches && e.touches[0];
+            if (t) {
+                touchStartX = t.clientX;
+                touchStartY = t.clientY;
+            }
             // 只读 + 不聚焦：单击、系统键盘都不会弹出
             elInput.readOnly = true;
             clearTimeout(pressTimer);
@@ -370,18 +475,43 @@
                 longPressing = true;
                 elInput.readOnly = false;
                 elInput.focus(); // 长按才唤出系统键盘
+                renderAnswerDisplay();
             }, LONG_PRESS_MS);
         };
 
         elInput.addEventListener("touchstart", beginPress, { passive: true });
+        elInput.addEventListener(
+            "touchmove",
+            (e) => {
+                const t = e.touches && e.touches[0];
+                if (!t) return;
+                if (Math.hypot(t.clientX - touchStartX, t.clientY - touchStartY) > 10) {
+                    touchMoved = true;
+                    cancelPress();
+                }
+            },
+            { passive: true }
+        );
 
         // Android 单击也会派发 mousedown：非长按时阻止默认聚焦
         elInput.addEventListener("mousedown", (e) => {
             if (!longPressing) e.preventDefault();
         });
 
-        elInput.addEventListener("touchend", () => {
+        elInput.addEventListener("touchend", (e) => {
             clearTimeout(pressTimer);
+            if (!longPressing && !touchMoved && !state.locked && elDisplay && window.MathInput) {
+                const t = e.changedTouches && e.changedTouches[0];
+                if (t) {
+                    state.cursor = window.MathInput.hitTestPosition(
+                        elDisplay,
+                        t.clientX,
+                        t.clientY,
+                        elInput.value.length
+                    );
+                    renderAnswerDisplay();
+                }
+            }
             // 长按结束后保持可编辑，直到下一次点击前重新置为只读
             longPressing = false;
         });
@@ -418,5 +548,9 @@
     elGiveUpBtn.addEventListener("click", handleGiveUp);
     elNextBtn.addEventListener("click", loadNext);
 
+    document.addEventListener("DOMContentLoaded", renderAnswerDisplay);
+    window.addEventListener("load", renderAnswerDisplay);
+
+    renderAnswerDisplay();
     loadNext();
 })();

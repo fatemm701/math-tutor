@@ -29,8 +29,11 @@
     <!-- 输入与操作区 -->
     <section class="card input-card">
         <div class="input-row">
-            <input type="text" id="answer-input" class="answer-input" placeholder="输入答案，或点下方软键盘（长按可调出系统键盘）"
-                autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" />
+            <div class="math-input-wrap" id="math-input-wrap">
+                <div class="math-input-display" id="answer-display" aria-hidden="true"></div>
+                <input type="text" id="answer-input" class="answer-input" placeholder="输入答案，或点下方软键盘（长按可调出系统键盘）"
+                    autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" />
+            </div>
             <button type="button" class="btn-primary" id="btn-submit">提交</button>
         </div>
 
@@ -76,5 +79,6 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="/static/js/math-input.js?v={{ app_version }}"></script>
 <script src="/static/js/drill.js?v={{ app_version }}"></script>
 {% endblock %}

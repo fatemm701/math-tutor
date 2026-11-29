@@ -134,3 +134,34 @@ def test_drill_js_does_not_focus_on_touch():
     # 除长按唤出系统键盘外，没有任何别处可以 focus
     assert src.count("elInput.focus();") == 2
     assert "elInput.focus(); // 长按才唤出系统键盘" in src
+
+
+# ---------- 直观 LaTeX 数学输入框 ----------
+
+@pytest.mark.parametrize("topic", sorted(DRILL_PAGES))
+def test_drill_page_has_rendered_math_input(logged_in, topic):
+    html = logged_in.get(DRILL_PAGES[topic]).text
+    assert 'id="math-input-wrap"' in html
+    assert 'id="answer-display"' in html
+    assert 'id="answer-input"' in html
+    assert "/static/js/math-input.js" in html
+    # 分数键采用上下分式图标，并保留 "/" 输入值
+    assert 'class="kb-frac-glyph"' in html
+
+
+def test_simplify_power_key_has_visual_glyph(logged_in):
+    html = logged_in.get("/simplify").text
+    assert 'class="kb-pow-glyph"' in html
+
+
+def test_math_input_css_rules_present(client):
+    css = client.get("/static/css/app.css").text
+    for selector in (
+        ".math-input-wrap",
+        ".math-input-display",
+        ".math-caret",
+        ".math-slot",
+        ".kb-frac-glyph",
+        ".kb-pow-glyph",
+    ):
+        assert selector in css, f"app.css 缺少数学输入框样式: {selector}"

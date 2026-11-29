@@ -461,16 +461,161 @@ body {
 .input-row {
     display: flex;
     gap: 10px;
+    align-items: stretch;
+}
+
+.input-row .btn-primary {
+    padding: 0 20px;
+    font-size: 16px;
+    font-weight: 500;
+    flex-shrink: 0;
+}
+
+.math-input-wrap {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    min-height: 82px;
+    padding: 0 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    cursor: text;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.math-input-wrap.is-focused,
+.math-input-wrap:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+
+.math-input-wrap.is-locked {
+    opacity: 0.65;
+    cursor: default;
+}
+
+.math-input-display {
+    width: 100%;
+    min-height: 80px;
+    padding: 16px 4px;
+    display: flex;
+    align-items: center;
+    overflow-x: auto;
+    overflow-y: hidden;
+    white-space: nowrap;
+    font-size: 20px;
+    line-height: 1.6;
+    scrollbar-width: thin;
+}
+
+.math-input-display .katex {
+    font-size: 1.15em;
+    line-height: 1.4;
+}
+
+.math-input-placeholder {
+    color: var(--muted);
+    font-size: 15px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+    user-select: none;
 }
 
 .answer-input {
-    flex: 1;
-    padding: 10px 14px;
-    font-size: 17px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    background: var(--bg);
-    color: var(--text);
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: transparent;
+    caret-color: transparent;
+    opacity: 0;
+    font-size: 16px;
+    cursor: text;
+    z-index: 2;
+}
+
+.answer-input:disabled {
+    cursor: default;
+}
+
+/* 数学渲染光标、占位框与选区 */
+.math-caret {
+    position: relative;
+    display: inline-block;
+    width: 0;
+    height: 1.05em;
+    vertical-align: -0.15em;
+}
+
+.math-caret::after {
+    content: "";
+    position: absolute;
+    left: -1px;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    border-radius: 1px;
+    background: var(--accent);
+    animation: math-caret-blink 1.05s steps(1, end) infinite;
+}
+
+.math-caret-empty {
+    height: 1.15em;
+    vertical-align: middle;
+    margin-right: 2px;
+    flex-shrink: 0;
+}
+
+@keyframes math-caret-blink {
+    0%, 55% {
+        opacity: 1;
+    }
+    56%, 100% {
+        opacity: 0;
+    }
+}
+
+.math-slot {
+    display: inline-block;
+    min-width: 0.72em;
+    min-height: 0.9em;
+    padding: 0 2px;
+    border: 1.5px dashed var(--muted);
+    border-radius: 3px;
+    vertical-align: -0.08em;
+    margin: 0 1px;
+}
+
+.math-slot-active {
+    border-color: var(--accent);
+    background: var(--accent-bg);
+}
+
+.math-sel {
+    background: rgba(37, 99, 235, 0.22);
+    border-radius: 2px;
+}
+
+[data-theme="dark"] .math-sel {
+    background: rgba(96, 165, 250, 0.32);
+}
+
+.math-bad {
+    color: var(--danger);
+}
+
+.math-muted-paren {
+    opacity: 0.45;
 }
 
 .action-row {
@@ -681,6 +826,58 @@ body {
 .kb-key.kb-action {
     font-size: 14px;
     color: var(--muted);
+}
+
+.kb-frac-key,
+.kb-pow-key {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.kb-frac-glyph {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    line-height: 1;
+}
+
+.kb-frac-box {
+    width: 11px;
+    height: 10px;
+    border: 1.5px dashed currentColor;
+    border-radius: 2px;
+    opacity: 0.85;
+}
+
+.kb-frac-bar {
+    width: 18px;
+    height: 1.8px;
+    background: currentColor;
+    border-radius: 1px;
+}
+
+.kb-pow-glyph {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 2px;
+    line-height: 1;
+}
+
+.kb-pow-box {
+    width: 12px;
+    height: 14px;
+    margin-top: 4px;
+    border: 1.5px dashed currentColor;
+    border-radius: 2px;
+    opacity: 0.85;
+}
+
+.kb-pow-glyph sup {
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
 }
 
 /* 窄屏：缩小间距但不减列，避免按钮被挤压成非方形 */
