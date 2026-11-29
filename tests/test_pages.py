@@ -165,3 +165,15 @@ def test_math_input_css_rules_present(client):
         ".kb-pow-glyph",
     ):
         assert selector in css, f"app.css 缺少数学输入框样式: {selector}"
+
+
+def test_static_assets_use_content_hash_version(logged_in, monkeypatch):
+    """未显式设置 APP_VERSION 时，静态资源必须带内容哈希而非固定 ?v=dev，防止上线后被 CDN/浏览器缓存旧版。"""
+    monkeypatch.delenv("APP_VERSION", raising=False)
+    html = logged_in.get("/simplify").text
+    m_css = re.search(r'/static/css/app\.css\?v=([0-9a-f]{10})', html)
+    m_mi = re.search(r'/static/js/math-input\.js\?v=([0-9a-f]{10})', html)
+    m_js = re.search(r'/static/js/drill\.js\?v=([0-9a-f]{10})', html)
+    assert m_css and m_mi and m_js, "静态资源缺少 10 位内容哈希版本号"
+    assert m_css.group(1) == m_mi.group(1) == m_js.group(1)
+    assert "?v=dev" not in html

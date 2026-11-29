@@ -1,5 +1,41 @@
+import hashlib
 import os
 from pathlib import Path
+
+_STATIC_DIR = Path(__file__).resolve().parent / "static"
+_ASSET_DIRS = ("css", "js")
+_version_cache: tuple[tuple[tuple[str, int, int], ...], str] | None = None
+
+
+def _compute_static_version() -> str:
+    """根据 app/static/{css,js} 的文件内容生成短哈希，避免静态资源被浏览器/CDN 长期缓存为旧版。"""
+    global _version_cache
+    files: list[Path] = []
+    for sub in _ASSET_DIRS:
+        d = _STATIC_DIR / sub
+        if d.is_dir():
+            files.extend(p for p in d.rglob("*") if p.is_file())
+    files.sort()
+    if not files:
+        return "dev"
+
+    stat_key = tuple(
+        (str(p.relative_to(_STATIC_DIR)), st.st_mtime_ns, st.st_size)
+        for p in files
+        for st in (p.stat(),)
+    )
+    if _version_cache is not None and _version_cache[0] == stat_key:
+        return _version_cache[1]
+
+    h = hashlib.sha256()
+    for p in files:
+        h.update(str(p.relative_to(_STATIC_DIR)).encode("utf-8"))
+        h.update(b"\0")
+        h.update(p.read_bytes())
+        h.update(b"\0")
+    digest = h.hexdigest()[:10]
+    _version_cache = (stat_key, digest)
+    return digest
 
 
 class Settings:
@@ -13,7 +49,10 @@ class Settings:
 
     @property
     def app_version(self) -> str:
-        return os.environ.get("APP_VERSION", "dev").strip()
+        env_ver = os.environ.get("APP_VERSION", "").strip()
+        if env_ver:
+            return env_ver
+        return _compute_static_version()
 
     @property
     def session_ttl_seconds(self) -> int:
